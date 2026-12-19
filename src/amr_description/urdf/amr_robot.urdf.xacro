@@ -1,0 +1,139 @@
+<?xml version="1.0"?>
+<robot name="amr_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="use_ros2_control" default="true" />
+  <xacro:arg name="controllers_yaml" default="" />
+
+  <xacro:include filename="$(find amr_description)/urdf/amr_properties.xacro" />
+  <xacro:include filename="$(find amr_description)/urdf/amr_sensors.xacro" />
+  <xacro:include filename="$(find amr_description)/urdf/amr_ros2_control.xacro" />
+
+  <!-- Base Link -->
+  <link name="base_link">
+    <visual name="chassis_lower">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="${base_length} ${base_width} ${base_height}" />
+      </geometry>
+      <material name="dark_grey" />
+    </visual>
+    <visual name="chassis_top_deck">
+      <origin xyz="-0.02 0 ${base_height/2.0 + 0.015}" rpy="0 0 0" />
+      <geometry>
+        <box size="${base_length - 0.06} ${base_width - 0.04} 0.03" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <visual name="front_bumper_accent">
+      <origin xyz="${base_length/2.0 + 0.005} 0 -0.01" rpy="0 0 0" />
+      <geometry>
+        <box size="0.015 ${base_width - 0.04} 0.035" />
+      </geometry>
+      <material name="blue" />
+    </visual>
+    <visual name="lidar_pedestal">
+      <origin xyz="${lidar_x} 0 ${base_height/2.0 + 0.035}" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.055" length="0.025" />
+      </geometry>
+      <material name="dark_grey" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.015" rpy="0 0 0" />
+      <geometry>
+        <box size="${base_length} ${base_width} ${base_height + 0.03}" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="${base_mass}" />
+      <xacro:box_inertia m="${base_mass}" x="${base_length}" y="${base_width}" z="${base_height}" />
+    </inertial>
+  </link>
+
+  <!-- Drive Wheels -->
+  <xacro:macro name="drive_wheel" params="name y_reflect">
+    <link name="${name}">
+      <visual name="${name}_tire">
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <visual name="${name}_hub">
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
+        <geometry>
+          <cylinder radius="${wheel_radius * 0.55}" length="${wheel_width + 0.004}" />
+        </geometry>
+        <material name="silver" />
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
+        <mass value="${wheel_mass}" />
+        <xacro:cylinder_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}" />
+      </inertial>
+    </link>
+
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link" />
+      <child link="${name}" />
+      <origin xyz="${wheel_x_offset} ${y_reflect * (wheel_separation / 2.0)} ${wheel_z_offset}" rpy="0 0 0" />
+      <axis xyz="0 1 0" />
+      <dynamics damping="0.1" friction="0.05" />
+    </joint>
+
+    <gazebo reference="${name}">
+      <mu1>1.2</mu1>
+      <mu2>1.2</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:drive_wheel name="left_wheel" y_reflect="1" />
+  <xacro:drive_wheel name="right_wheel" y_reflect="-1" />
+
+  <!-- Caster Wheel -->
+  <link name="caster_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <sphere radius="${caster_radius}" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <sphere radius="${caster_radius}" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="${caster_mass}" />
+      <xacro:sphere_inertia m="${caster_mass}" r="${caster_radius}" />
+    </inertial>
+  </link>
+
+  <joint name="caster_wheel_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="caster_wheel" />
+    <origin xyz="${caster_x_offset} 0.0 ${caster_z_offset}" rpy="0 0 0" />
+  </joint>
+
+  <gazebo reference="caster_wheel">
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+
+  <!-- ROS 2 Control -->
+  <xacro:if value="$(arg use_ros2_control)">
+    <xacro:amr_ros2_control controllers_yaml="$(arg controllers_yaml)" />
+  </xacro:if>
+
+</robot>
